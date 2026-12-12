@@ -1,37 +1,38 @@
-/* 大绩水库大坝安全监测平台 · 页面交互与 Cesium 三维视图
+/* 大泉水库大坝安全监测平台 · 页面交互与 Cesium 三维视图
  * 依赖：Cesium 1.126（CDN，见 index.html 中的 CESIUM_BASE_URL）
  * 数据：静态示例数据，与 #monitor 表格保持一致；接入后端后只需替换 POINTS 数组。
  */
 (function () {
   'use strict';
 
-  /* ========== 工程位置与模型参数（如需微调坝址，只改这里） ========== */
-  // 大绩村（坝址位于中堡镇上游约 5.5 km 的大绩溪峡谷），坐标来自公开地图地名数据
-  var DAM_LON = 116.230171;
-  var DAM_LAT = 25.196399;
-  // 场景使用椭球地形（无需 ion Token），模型以椭球面为基准放置，避免悬空；
-  // 真实坝基高程约 462 m、正常蓄水位 503 m，仅用于文字展示与数据表。
+  /* ========== 工程位置与场景参数 ========== */
+  // 南京大泉水库：江苏省南京市六合区竹镇镇，坝址坐标按卫星影像量取
+  var DAM_LON = 118.644266;
+  var DAM_LAT = 32.539462;
+  // 场景使用椭球地形（无需 ion Token）；三维区块展示卫星影像、水面与测点标注。
+  // 坝顶高程 29.40 m、最大坝高 14.4 m，坝基近似高程 15.0 m，仅用于文字展示。
   var DAM_BASE_HEIGHT = 0;
-  var DAM_REAL_ELEVATION = 462;
-  var WATER_LEVEL = 39.26;     // 相对坝基的当前库水位（501.26 - 462），与监测表 W1 一致
-  var DAM_HEADING = -35;       // 坝轴线方向（度）：负值逆时针转，-35° 使坝轴线为东北—西南向、上游朝西北
+  var DAM_REAL_ELEVATION = 15.0;
+  var WATER_LEVEL = 10.57;     // 相对坝基的参考水位（公开资料海拔 25.57 m - 15.0），与监测表 W1 一致
+  var DAM_HEADING = 0;         // 测点/水面局部坐标系朝向，坝线近南北向
 
   var STATUS_COLORS = {
-    normal: '#1a7f37',
-    attend: '#9a6700',
-    warning: '#bc4c00',
-    alarm: '#cf222e',
-    nodata: '#57606a'
+    normal: '#3ef08a',
+    attend: '#ffc542',
+    warning: '#ff9d4d',
+    alarm: '#ff5b6e',
+    nodata: '#8fa6bd'
   };
 
-  // 测点：e/n/u 为相对坝基中心的东/北/上偏移（米）
+  // 测点相对坝基中心的局部偏移（米）。注意：当前局部坐标在写入 glTF 后，
+  // e 对应东西向，u 对应南北向（坝轴方向），n 对应高程；全部测点已移到东侧坝线上。
   var POINTS = [
-    { id: 'U1', name: '主坝坝基扬压力测点 U1', type: '渗流', seep: '0.42 L/s', level: '501.18 m', time: '2026-10-07 08:00', status: 'normal', text: '正常', e: -22, n: -10, u: 7, dx: -22, dy: -12 },
-    { id: 'S2', name: '副坝渗流压力测点 S2', type: '渗流', seep: '0.86 L/s', level: '500.94 m', time: '2026-10-07 08:00', status: 'attend', text: '关注', e: 76, n: 14, u: 6, dx: 18, dy: -10 },
-    { id: 'R1', name: '绕坝渗流测点 R1', type: '渗流', seep: '—', level: '—', time: '—', status: 'nodata', text: '暂无数据', e: -72, n: 20, u: 6, dx: -18, dy: -12 },
-    { id: 'D1', name: '坝顶 GNSS 位移测点 D1', type: '位移', seep: '不涉及此项', level: '不涉及此项', time: '2026-10-07 08:00', status: 'normal', text: '正常', e: 0, n: 0, u: 42, dx: -20, dy: -14 },
-    { id: 'W1', name: '库水位计 W1', type: '水位', seep: '不涉及此项', level: '501.26 m', time: '2026-10-07 08:00', status: 'normal', text: '正常', e: 12, n: 32, u: 41, dx: 20, dy: -10 },
-    { id: 'P1', name: '雨量站 P1', type: '雨量', seep: '—', level: '—', time: '—', status: 'nodata', text: '暂无数据', e: 48, n: 56, u: 12, dx: 20, dy: -10 }
+    { id: 'U1', name: '主坝坝基扬压力测点 U1', type: '渗流', seep: '0.38 L/s', level: '25.42 m', time: '2026-12-12 08:00', status: 'normal', text: '正常', e: -8, n: 2, u: -300, dx: -22, dy: -12 },
+    { id: 'S2', name: '坝体渗流压力测点 S2', type: '渗流', seep: '0.79 L/s', level: '25.18 m', time: '2026-12-12 08:00', status: 'attend', text: '关注', e: 8, n: 2, u: 120, dx: 18, dy: -10 },
+    { id: 'R1', name: '绕坝渗流测点 R1', type: '渗流', seep: '—', level: '—', time: '—', status: 'nodata', text: '暂无数据', e: -6, n: 2, u: 320, dx: -18, dy: -12 },
+    { id: 'D1', name: '坝顶 GNSS 位移测点 D1', type: '位移', seep: '不涉及此项', level: '不涉及此项', time: '2026-12-12 08:00', status: 'normal', text: '正常', e: 0, n: 14.4, u: 0, dx: -20, dy: -14 },
+    { id: 'W1', name: '库水位计 W1', type: '水位', seep: '不涉及此项', level: '25.57 m', time: '2026-12-12 08:00', status: 'normal', text: '正常', e: -10, n: 10.57, u: 200, dx: 20, dy: -10 },
+    { id: 'P1', name: '雨量站 P1', type: '雨量', seep: '—', level: '—', time: '—', status: 'nodata', text: '暂无数据', e: 6, n: 2, u: -160, dx: 20, dy: -10 }
   ];
 
   var viewer = null;
@@ -59,6 +60,21 @@
       }, { rootMargin: '-80px 0px -70% 0px' });
       sections.forEach(function (s) { observer.observe(s); });
     }
+
+    // 顶部大屏时钟与日期
+    var clockEl = document.getElementById('clock');
+    var dateEl = document.getElementById('today-date');
+    function tickClock() {
+      var now = new Date();
+      var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+      if (clockEl) clockEl.textContent = pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+      if (dateEl) {
+        dateEl.textContent = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) +
+          ' 星期' + '日一二三四五六'[now.getDay()];
+      }
+    }
+    tickClock();
+    window.setInterval(tickClock, 1000);
 
     // 回到顶部
     var topBtn = document.getElementById('back-to-top');
@@ -195,32 +211,14 @@
     var rotation = Cesium.Matrix3.fromHeadingPitchRoll(new Cesium.HeadingPitchRoll(heading, 0, 0));
     modelMatrix = Cesium.Matrix4.multiply(enu, Cesium.Matrix4.fromRotationTranslation(rotation), new Cesium.Matrix4());
 
-    // 用模型已知尺寸（约 120 × 80 × 40 m）构造包围球，避免过早读取 Model.boundingSphere
-    var damCenter = Cesium.Matrix4.multiplyByPoint(modelMatrix, new Cesium.Cartesian3(0, 20, 0), new Cesium.Cartesian3());
-    damBoundingSphere = new Cesium.BoundingSphere(damCenter, 88);
+    // 三维场景以卫星影像为基础，测点、水面等按坝址相对坐标定位。
+    // 这里只保留一个包围球，供“全览 / 聚焦 / 俯视”按钮定位使用。
+    var damCenter = Cesium.Cartesian3.fromDegrees(DAM_LON, DAM_LAT, DAM_REAL_ELEVATION + 7.2);
+    damBoundingSphere = new Cesium.BoundingSphere(damCenter, 410);
 
-    // 坝体模型：把本地 OBJ 转换后的 glb 放在坝址中心
-    // Cesium 1.107+ 使用 fromGltfAsync，返回 Promise<Model>
-    Cesium.Model.fromGltfAsync({
-      url: 'assets/models/dam.glb',
-      modelMatrix: modelMatrix,
-      minimumPixelSize: 42,
-      maximumScale: 5000,
-      shadows: Cesium.ShadowMode.ENABLED
-    }).then(function (m) {
-      viewer.scene.primitives.add(m);
-      m.color = Cesium.Color.WHITE;
-      setStatus('模型定位：福建省龙岩市武平县中堡镇大绩村（' + DAM_LON.toFixed(6) + '°E, ' + DAM_LAT.toFixed(6) + '°N）· 坝基高程约 ' + DAM_REAL_ELEVATION + ' m');
-      var loading = document.getElementById('scene-loading');
-      if (loading) loading.style.display = 'none';
-      viewer.camera.flyToBoundingSphere(damBoundingSphere, {
-        offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-32), 900),
-        duration: 0
-      });
-    }).catch(function (error) {
-      console.error(error);
-      setStatus('坝体模型加载失败：assets/models/dam.glb（请通过 HTTP 服务访问页面）。' + (error && error.message ? error.message : ''), true);
-    });
+    setStatus('三维场景已就绪 · 坝址：江苏省南京市六合区竹镇镇大泉水库（' + DAM_LON.toFixed(6) + '°E, ' + DAM_LAT.toFixed(6) + '°N）· 坝基高程约 ' + DAM_REAL_ELEVATION + ' m');
+    var loading = document.getElementById('scene-loading');
+    if (loading) loading.style.display = 'none';
 
     addWaterSurface();
     addScanRings();
@@ -228,8 +226,15 @@
     bindToolbar();
     bindPickHandler();
 
-    // 直接定位到坝址，避免模型加载期间停留在全球视图
-    setHomeView();
+    // 直接定位到坝址（贴近坝线俯瞰），避免停留在全球视图
+    if (damBoundingSphere) {
+      viewer.camera.flyToBoundingSphere(damBoundingSphere, {
+        offset: new Cesium.HeadingPitchRange(Cesium.Math.toRadians(12), Cesium.Math.toRadians(-42), 780),
+        duration: 0
+      });
+    } else {
+      setHomeView();
+    }
 
     // 左下角去掉 Cesium 默认 logo 的遮挡感（保留版权信息）
     var credit = document.querySelector('.cesium-widget-credits');
@@ -244,7 +249,7 @@
 
   function addWaterSurface() {
     // 以坝体局部坐标定义库区（上游 +N），随 DAM_HEADING 一起旋转
-    var corners = [[-62, 42], [62, 42], [150, 520], [-150, 520]];
+    var corners = [[-380, 42], [380, 42], [520, 620], [-520, 620]];
     var water = viewer.entities.add({
       name: '库区水面（正常蓄水位附近）',
       polygon: {
@@ -307,9 +312,9 @@
         label: {
           text: p.id,
           font: 'bold 12px Microsoft YaHei, sans-serif',
-          fillColor: Cesium.Color.WHITE,
+          fillColor: Cesium.Color.fromCssColorString('#eaf7ff'),
           showBackground: true,
-          backgroundColor: Cesium.Color.fromCssColorString('#0a4d8c').withAlpha(0.88),
+          backgroundColor: Cesium.Color.fromCssColorString('#062a52').withAlpha(0.88),
           verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
           pixelOffset: new Cesium.Cartesian2(p.dx || 0, p.dy || -12),
           disableDepthTestDistance: Number.POSITIVE_INFINITY,
@@ -340,14 +345,14 @@
     if (dam) dam.addEventListener('click', function () {
       if (!damBoundingSphere) return flyHome();
       viewer.camera.flyToBoundingSphere(damBoundingSphere, {
-        offset: new Cesium.HeadingPitchRange(Cesium.Math.toRadians(320), Cesium.Math.toRadians(-24), 260),
+        offset: new Cesium.HeadingPitchRange(Cesium.Math.toRadians(320), Cesium.Math.toRadians(-24), 900),
         duration: 1.5
       });
     });
     if (top) top.addEventListener('click', function () {
       if (!damBoundingSphere) return flyHome();
       viewer.camera.flyToBoundingSphere(damBoundingSphere, {
-        offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-89), 520),
+        offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-89), 1400),
         duration: 1.5
       });
     });
@@ -374,8 +379,8 @@
 
   function homeView() {
     return {
-      destination: Cesium.Cartesian3.fromDegrees(DAM_LON, DAM_LAT - 0.006, 820),
-      orientation: { heading: 0, pitch: Cesium.Math.toRadians(-32), roll: 0 }
+      destination: Cesium.Cartesian3.fromDegrees(DAM_LON, DAM_LAT - 0.0016, 480),
+      orientation: { heading: 0, pitch: Cesium.Math.toRadians(-40), roll: 0 }
     };
   }
 
@@ -388,7 +393,7 @@
     if (!viewer) return;
     if (damBoundingSphere) {
       viewer.camera.flyToBoundingSphere(damBoundingSphere, {
-        offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-32), 900),
+        offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-32), 1500),
         duration: 1.8
       });
       return;

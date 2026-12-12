@@ -6,9 +6,10 @@
 输入：assets/models/dam-source.obj（原始 OBJ，随仓库一同保存）
 输出：assets/models/dam.glb
 
-坐标处理：
-- OBJ 平面坐标按 1/1000 换算为米（坝轴线约 120 m，与可研批复坝顶长 114.3 m 接近）；
-- 竖向按 0.4 倍压缩，使模型高度约 40 m，与主坝最大坝高一致；
+坐标处理（2026-12-12 改为南京大泉水库示意模型）：
+- OBJ 的 x 轴为坝轴线，原跨度约 120 m，按 777/120 放大到坝顶长 777 m；
+- OBJ 的 y 轴为上下游方向，按 1/1000 换算约 80 m；
+- 竖向原跨度 100 m，压缩到最大坝高 14.4 m；
 - 原点移到坝体平面中心、坝基高程 0 处；
 - 转换到 glTF（Y 向上）坐标系，Cesium 加载后 modelMatrix 默认朝向为：
   坝轴线沿东西向，上游侧（OBJ +Y）朝北。
@@ -33,8 +34,9 @@ GROUP_COLORS = [
     (0.65, 0.72, 0.78),
 ]
 
-SCALE_XY = 0.001
-SCALE_Z = 0.0004
+SCALE_X = 777.0 / 120.0 / 1000.0   # x 轴放大到坝顶长 777 m
+SCALE_Y = 0.001                    # 上下游方向约 80 m
+SCALE_Z = 14.4 / 100000.0          # 最大坝高 14.4 m
 
 
 def read_obj(path: Path):
@@ -69,9 +71,9 @@ def main():
     def to_gltf(v):
         # OBJ(x=坝轴线, y=上下游, z=高程) -> glTF(x=东, y=上, z=南/负北)
         return (
-            (v[0] - cx) * SCALE_XY,
+            (v[0] - cx) * SCALE_X,
             v[2] * SCALE_Z,
-            -(v[1] - cy) * SCALE_XY,
+            -(v[1] - cy) * SCALE_Y,
         )
 
     pos = []

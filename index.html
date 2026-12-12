@@ -3,211 +3,301 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>大绩水库大坝安全监测平台</title>
+<title>大泉水库大坝安全监测平台</title>
 <!-- Cesium 1.126：仅三维视图依赖，未加载时其余页面功能照常可用 -->
 <link rel="stylesheet" href="https://unpkg.com/cesium@1.126.0/Build/Cesium/Widgets/widgets.css">
 <script>window.CESIUM_BASE_URL = 'https://unpkg.com/cesium@1.126.0/Build/Cesium/';</script>
 <style>
-  /* ===== 基础排版 ===== */
+  /* ================= 基础 ================= */
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; scroll-padding-top: 70px; }
+  html { scroll-behavior: smooth; scroll-padding-top: 96px; }
   body {
     margin: 0;
     font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
-    color: #1f2328;
-    background: #f6f8fa;
-    line-height: 1.7;
+    color: #cfe6ff;
+    background:
+      radial-gradient(1200px 700px at 50% -10%, rgba(28, 96, 190, .55), transparent 60%),
+      radial-gradient(900px 600px at 8% 90%, rgba(12, 70, 150, .40), transparent 62%),
+      linear-gradient(180deg, #051a35 0%, #04142b 45%, #030f22 100%);
+    background-attachment: fixed;
+    line-height: 1.6;
+    min-height: 100vh;
   }
-  .container {
-    max-width: 960px;
-    margin: 0 auto;
-    padding: 0 16px;
+  .container { max-width: 1560px; margin: 0 auto; padding: 0 18px; }
+
+  /* ================= 顶部标题栏 ================= */
+  .dash-header {
+    position: relative;
+    padding: 18px 0 0 0;
+    background: linear-gradient(180deg, rgba(9, 42, 88, .92), rgba(4, 22, 48, 0));
+    border-bottom: 1px solid rgba(70, 160, 255, .25);
   }
-  /* ===== 页眉与导航 ===== */
-  header.site-header {
-    background: #0a4d8c;
-    color: #ffffff;
-    padding: 20px 0 0 0;
+  .dash-header::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(90, 200, 255, .85), transparent);
   }
-  header.site-header h1 {
+  .hd-title { text-align: center; position: relative; z-index: 2; }
+  .hd-title h1 {
     margin: 0;
-    font-size: 24px;
-    font-weight: 600;
+    font-size: 30px;
+    letter-spacing: 4px;
+    font-weight: 700;
+    color: #eaf7ff;
+    text-shadow: 0 0 14px rgba(72, 190, 255, .75), 0 0 34px rgba(40, 120, 255, .45);
   }
-  header.site-header p.subtitle {
-    margin: 4px 0 12px 0;
-    font-size: 13px;
-    color: #cfe3f5;
+  .hd-title p {
+    margin: 4px 0 0 0;
+    font-size: 12px;
+    letter-spacing: 2px;
+    color: #7fc6f5;
+    opacity: .85;
   }
-  nav.main-nav {
-    background: #083d70;
+  .hd-shape {
+    position: absolute; top: 0; height: 74px; width: 46%;
+    background: linear-gradient(90deg, rgba(9, 60, 130, .75), transparent);
+    border-bottom: 2px solid rgba(80, 200, 255, .55);
+    transform: skewX(-26deg);
   }
-  nav.main-nav ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-wrap: wrap;
+  .hd-left { left: -4%; }
+  .hd-right { right: -4%; transform: skewX(26deg); background: linear-gradient(270deg, rgba(9, 60, 130, .75), transparent); }
+  .hd-meta {
+    position: absolute; right: 26px; top: 16px; text-align: right;
+    font-family: Consolas, "Courier New", monospace;
   }
-  nav.main-nav li { margin: 0; }
+  .hd-clock { font-size: 26px; color: #6ff0ff; text-shadow: 0 0 12px rgba(60, 220, 255, .7); letter-spacing: 2px; }
+  .hd-date { font-size: 12px; color: #8fc4ea; letter-spacing: 1px; }
+
+  nav.main-nav { margin-top: 14px; background: rgba(6, 30, 62, .72); border-top: 1px solid rgba(70, 160, 255, .22); }
+  nav.main-nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; }
   nav.main-nav a {
-    display: block;
-    padding: 10px 20px;
-    color: #ffffff;
-    text-decoration: none;
-    font-size: 15px;
+    display: block; padding: 9px 26px; color: #a9d8f7; text-decoration: none;
+    font-size: 14px; letter-spacing: 1px; border-bottom: 2px solid transparent;
   }
-  nav.main-nav a:hover { background: #0a4d8c; }
-  nav.main-nav a.active { background: #1268b3; box-shadow: inset 0 -3px 0 #7fd4ff; }
-  /* ===== 区块 ===== */
-  section {
-    background: #ffffff;
-    border: 1px solid #d0d7de;
-    border-radius: 6px;
-    padding: 20px 24px;
-    margin: 20px 0;
+  nav.main-nav a:hover { color: #eaf7ff; background: rgba(30, 110, 200, .35); }
+  nav.main-nav a.active { color: #ffffff; background: linear-gradient(180deg, rgba(24, 110, 210, .75), rgba(10, 60, 130, .35)); border-bottom-color: #5fe4ff; }
+
+  /* ================= KPI 卡片 ================= */
+  .kpi-row {
+    max-width: 1560px; margin: 16px auto 0; padding: 0 18px;
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px;
   }
-  section h2 {
-    margin-top: 0;
-    font-size: 20px;
-    border-bottom: 2px solid #0a4d8c;
-    padding-bottom: 6px;
+  .kpi {
+    display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+    background: linear-gradient(120deg, rgba(13, 52, 104, .78), rgba(6, 26, 56, .62));
+    border: 1px solid rgba(70, 165, 255, .30); border-radius: 4px; position: relative;
   }
-  /* ===== 表格通用样式（工程概况参数表、监测数据表共用） ===== */
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    margin: 12px 0;
-    font-size: 14px;
+  .kpi::after {
+    content: ''; position: absolute; left: 0; top: 12px; width: 3px; height: calc(100% - 24px);
+    background: linear-gradient(180deg, #5fe4ff, rgba(95, 228, 255, 0));
   }
-  table caption {
-    text-align: left;
-    font-size: 13px;
-    color: #57606a;
-    margin-bottom: 6px;
+  .kpi-ring {
+    width: 46px; height: 46px; flex: 0 0 46px; border-radius: 50%;
+    display: grid; place-items: center; font-size: 19px; color: #bff0ff;
+    background: radial-gradient(circle at 50% 50%, rgba(40, 140, 230, .55), rgba(8, 40, 80, .2));
+    border: 1px solid rgba(95, 228, 255, .55); box-shadow: 0 0 14px rgba(50, 170, 255, .35) inset;
   }
-  th, td {
-    border: 1px solid #d0d7de;
-    padding: 8px 10px;
-    text-align: left;
-  }
-  thead th { background: #f0f4f8; }
-  /* ===== 图片 ===== */
-  img.dam-photo {
-    max-width: 100%;
-    height: auto;
-    border: 1px solid #d0d7de;
-    border-radius: 4px;
-  }
-  /* ===== 工程概况两栏布局 + 图框 ===== */
-  .overview-grid {
-    display: grid;
-    grid-template-columns: 1.2fr 1fr;
-    gap: 20px;
+  .kpi-val { font-size: 23px; font-weight: 700; color: #6ff0ff; text-shadow: 0 0 12px rgba(60, 220, 255, .55); line-height: 1.15; }
+  .kpi-val em { font-style: normal; font-size: 13px; margin-left: 3px; color: #9fd4f5; }
+  .kpi-label { font-size: 12px; color: #8fb8d8; letter-spacing: 1px; }
+
+  /* ================= 主栅格 ================= */
+  .dash-grid {
+    max-width: 1560px; margin: 14px auto 0; padding: 0 18px;
+    display: grid; grid-template-columns: 320px minmax(0, 1fr) 340px; gap: 14px;
     align-items: start;
   }
-  .dam-fig {
-    border: 1px dashed #b9c8d8;
-    border-radius: 6px;
-    padding: 10px;
-    background: #f8fbfd;
-    text-align: center;
+  .dash-col { display: flex; flex-direction: column; gap: 14px; }
+
+  .panel {
+    position: relative;
+    background: linear-gradient(180deg, rgba(11, 46, 94, .72), rgba(5, 24, 52, .66));
+    border: 1px solid rgba(70, 160, 255, .26);
+    border-radius: 3px;
+    padding: 12px 14px 14px 14px;
+    box-shadow: 0 0 22px rgba(6, 40, 90, .55) inset;
   }
-  .dam-fig .cap {
-    font-size: 12px;
-    color: #6b8299;
-    margin-top: 6px;
+  .panel::before, .panel::after {
+    content: ''; position: absolute; width: 16px; height: 16px; pointer-events: none;
   }
-  @media (max-width: 720px) {
-    .overview-grid { grid-template-columns: 1fr; }
+  .panel::before { left: -1px; top: -1px; border-left: 2px solid #4fd8ff; border-top: 2px solid #4fd8ff; }
+  .panel::after { right: -1px; bottom: -1px; border-right: 2px solid #4fd8ff; border-bottom: 2px solid #4fd8ff; }
+  .panel-title {
+    margin: 0 0 10px 0; font-size: 15px; font-weight: 600; color: #e6f6ff; letter-spacing: 1px;
+    display: flex; align-items: center; gap: 8px;
   }
-  /* ===== 状态配色（与需求文档表 5-2 一致，供曹哲数据表使用） ===== */
-  .status-normal  { color: #1a7f37; font-weight: 600; } /* 正常-绿 */
-  .status-attend  { color: #9a6700; font-weight: 600; } /* 关注-黄 */
-  .status-warning { color: #bc4c00; font-weight: 600; } /* 预警-橙 */
-  .status-alarm   { color: #cf222e; font-weight: 600; } /* 告警-红 */
-  .status-nodata  { color: #57606a; font-weight: 600; } /* 暂无数据-灰 */
-  /* ===== 交互增强：表格行可点击 ===== */
-  .clickable-row { cursor: pointer; transition: background .15s ease; }
-  .clickable-row:hover { background: #eef5fb; }
-  .clickable-row.active-row { background: #dcebf8; box-shadow: inset 3px 0 0 #0a4d8c; }
-  /* ===== 三维视图 ===== */
-  .scene-toolbar {
-    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 14px;
+  .panel-title i {
+    width: 10px; height: 10px; background: linear-gradient(135deg, #5fe4ff, #1f6fd0);
+    transform: rotate(45deg); box-shadow: 0 0 10px rgba(95, 228, 255, .8);
   }
-  .scene-toolbar button, .layer-toggle {
-    font: inherit; font-size: 13px; padding: 5px 12px; border: 1px solid #a9c2d9;
-    border-radius: 4px; background: #f8fbfd; color: #0a4d8c; cursor: pointer;
+  .panel-title span { font-size: 11px; color: #7fb2d8; font-weight: 400; margin-left: auto; letter-spacing: 0; }
+
+  /* ================= 柱状图 ================= */
+  .bar-chart { display: flex; align-items: flex-end; gap: 10px; height: 132px; padding: 6px 2px 0; }
+  .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+  .bar {
+    width: 100%; border-radius: 2px 2px 0 0;
+    background: linear-gradient(180deg, #6ff0ff, #1668c8 70%, rgba(22, 104, 200, .25));
+    box-shadow: 0 0 12px rgba(80, 200, 255, .45);
   }
-  .scene-toolbar button:hover, .layer-toggle:hover { background: #e6f1fa; border-color: #0a4d8c; }
-  .layer-toggle { display: inline-flex; align-items: center; gap: 5px; user-select: none; }
-  .layer-toggle input { accent-color: #0a4d8c; }
-  .scene-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 14px; }
+  .bar.warn { background: linear-gradient(180deg, #ffd76a, #f08a1e 70%, rgba(240, 138, 30, .25)); box-shadow: 0 0 12px rgba(255, 190, 80, .45); }
+  .bar.ghost { background: repeating-linear-gradient(45deg, rgba(120, 190, 255, .5) 0 5px, rgba(120, 190, 255, .12) 5px 10px); box-shadow: none; }
+  .bar-col span { font-size: 11px; color: #9cc7e8; margin-top: 5px; }
+  .bar-col b { font-size: 11px; color: #6ff0ff; font-family: Consolas, monospace; }
+
+  /* ================= 环形图 ================= */
+  .donut-wrap { display: flex; align-items: center; gap: 16px; }
+  .donut {
+    width: 116px; height: 116px; flex: 0 0 116px; border-radius: 50%; position: relative;
+    background: conic-gradient(#3ef08a 0 50%, #ffc542 50% 66.7%, #55698a 66.7% 100%);
+    box-shadow: 0 0 20px rgba(60, 190, 255, .35);
+  }
+  .donut::after { content: ''; position: absolute; inset: 20px; border-radius: 50%; background: #06203f; box-shadow: 0 0 12px rgba(0, 0, 0, .5) inset; }
+  .donut-center {
+    position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; text-align: center;
+  }
+  .donut-center b { font-size: 26px; color: #6ff0ff; text-shadow: 0 0 10px rgba(60, 220, 255, .6); }
+  .donut-center span { font-size: 11px; color: #8fb8d8; }
+  .legend { list-style: none; margin: 0; padding: 0; flex: 1; }
+  .legend li { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #bcdcf2; padding: 4px 0; }
+  .legend li .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
+  .legend li b { margin-left: auto; font-family: Consolas, monospace; color: #eaf7ff; font-size: 15px; }
+
+  /* ================= 测点列表 ================= */
+  .point-list { display: flex; flex-direction: column; gap: 6px; }
+  .point-item {
+    display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
+    font: inherit; font-size: 12.5px; color: #cfe6ff; background: rgba(10, 40, 84, .55);
+    border: 1px solid rgba(70, 160, 255, .28); border-radius: 3px; padding: 6px 9px; cursor: pointer;
+  }
+  .point-item:hover, .point-item.active { background: rgba(28, 106, 200, .55); border-color: #5fe4ff; box-shadow: 0 0 12px rgba(80, 200, 255, .3); }
+  .point-dot { flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 8px currentColor; }
+  .point-name { flex: 1; line-height: 1.35; }
+  .point-value { color: #7fc6f5; white-space: nowrap; font-size: 12px; }
+  .point-detail {
+    margin-top: 9px; padding-top: 8px; border-top: 1px dashed rgba(90, 170, 240, .35);
+    font-size: 12.5px; color: #bcdcf2; min-height: 26px;
+  }
+  .detail-grid { display: grid; grid-template-columns: 66px 1fr; gap: 2px 8px; margin-top: 6px; }
+  .detail-grid span { color: #7fb2d8; }
+  .detail-grid b { color: #eaf7ff; font-weight: 500; }
+
+  /* ================= 三维视图 ================= */
+  .scene-frame {
+    position: relative; padding: 10px;
+    background: linear-gradient(180deg, rgba(11, 46, 94, .72), rgba(5, 24, 52, .66));
+    border: 1px solid rgba(70, 160, 255, .30); border-radius: 3px;
+  }
+  .scene-frame .corner { position: absolute; width: 22px; height: 22px; pointer-events: none; z-index: 4; }
+  .corner.tl { left: 4px; top: 4px; border-left: 2px solid #5fe4ff; border-top: 2px solid #5fe4ff; }
+  .corner.tr { right: 4px; top: 4px; border-right: 2px solid #5fe4ff; border-top: 2px solid #5fe4ff; }
+  .corner.bl { left: 4px; bottom: 4px; border-left: 2px solid #5fe4ff; border-bottom: 2px solid #5fe4ff; }
+  .corner.br { right: 4px; bottom: 4px; border-right: 2px solid #5fe4ff; border-bottom: 2px solid #5fe4ff; }
+  .scene-title {
+    font-size: 14px; color: #e6f6ff; letter-spacing: 1px; padding: 2px 4px 8px 4px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .scene-title i { width: 8px; height: 8px; background: #5fe4ff; transform: rotate(45deg); box-shadow: 0 0 10px #5fe4ff; }
+  .scene-title small { margin-left: auto; font-size: 11px; color: #7fb2d8; }
   #cesiumContainer {
-    height: 480px; width: 100%; border: 1px solid #b9c8d8; border-radius: 6px;
-    background: #0b1a2a; overflow: hidden; position: relative;
+    height: 560px; width: 100%; border: 1px solid rgba(90, 180, 255, .35);
+    background: #061a30; overflow: hidden; position: relative;
   }
   #scene-loading {
     position: absolute; z-index: 5; left: 50%; top: 50%; transform: translate(-50%, -50%);
-    color: #d9ecff; background: rgba(10, 30, 52, .78); padding: 8px 16px;
-    border-radius: 20px; font-size: 13px; pointer-events: none;
+    color: #bfe8ff; background: rgba(6, 34, 70, .82); padding: 8px 18px;
+    border: 1px solid rgba(95, 228, 255, .5); border-radius: 20px; font-size: 13px; pointer-events: none;
   }
-  .scene-panel {
-    border: 1px solid #d0d7de; border-radius: 6px; background: #fbfdff;
-    padding: 10px 12px; max-height: 480px; overflow-y: auto;
+  .scene-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  .scene-toolbar button, .layer-toggle {
+    font: inherit; font-size: 13px; padding: 5px 13px; border: 1px solid rgba(95, 200, 255, .45);
+    border-radius: 3px; background: rgba(12, 48, 96, .75); color: #bfe4ff; cursor: pointer;
   }
-  .scene-panel h3 { margin: 0 0 8px; font-size: 15px; color: #0a4d8c; }
-  .point-item {
-    display: flex; align-items: center; gap: 7px; width: 100%; text-align: left;
-    font: inherit; font-size: 12px; background: #fff; border: 1px solid #d8e1ea;
-    border-radius: 4px; padding: 6px 8px; margin-bottom: 6px; cursor: pointer;
+  .scene-toolbar button:hover, .layer-toggle:hover { background: rgba(30, 110, 200, .75); border-color: #5fe4ff; color: #fff; }
+  .layer-toggle { display: inline-flex; align-items: center; gap: 5px; user-select: none; }
+  .layer-toggle input { accent-color: #5fe4ff; }
+  .scene-status { font-size: 12px; color: #8fb8d8; margin-top: 8px; line-height: 1.5; }
+  .scene-status.error { color: #ff7a8a; }
+
+  /* ================= 预警列表 ================= */
+  .alert-list { list-style: none; margin: 0; padding: 0; }
+  .alert-list li {
+    display: flex; gap: 9px; align-items: flex-start; padding: 7px 0;
+    border-bottom: 1px dashed rgba(90, 170, 240, .22); font-size: 12.5px; color: #cfe6ff;
   }
-  .point-item:hover, .point-item.active { background: #e6f1fa; border-color: #0a4d8c; }
-  .point-dot { flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; }
-  .point-name { flex: 1; line-height: 1.4; }
-  .point-value { color: #57606a; white-space: nowrap; }
-  #point-detail {
-    margin-top: 8px; padding-top: 8px; border-top: 1px dashed #cbd8e4;
-    font-size: 12px; min-height: 24px;
+  .alert-list li:last-child { border-bottom: none; }
+  .alert-tag { flex: 0 0 auto; font-size: 11px; padding: 1px 7px; border-radius: 2px; border: 1px solid currentColor; }
+  .tag-attend { color: #ffc542; }
+  .tag-nodata { color: #8fa6bd; }
+  .alert-list small { display: block; color: #7fb2d8; font-size: 11px; }
+
+  /* ================= 下方补充区块 ================= */
+  .sub-sections { padding-top: 16px; }
+  .sub-sections .panel { padding: 16px 20px 18px 20px; }
+  .sub-sections .panel h2 {
+    margin: 0 0 12px 0; font-size: 18px; color: #e6f6ff; letter-spacing: 2px;
+    display: flex; align-items: center; gap: 10px;
   }
-  .detail-grid { display: grid; grid-template-columns: 68px 1fr; gap: 2px 8px; margin-top: 6px; }
-  .detail-grid span { color: #57606a; }
-  .scene-status { font-size: 12px; color: #57606a; margin-top: 10px; line-height: 1.5; }
-  .scene-status.error { color: #cf222e; }
-  .scene-legend {
-    display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: #57606a; margin-top: 10px;
+  .sub-sections .panel h2::before { content: ''; width: 4px; height: 18px; background: #5fe4ff; box-shadow: 0 0 10px #5fe4ff; }
+  .sub-sections .panel h2 small { font-size: 12px; color: #7fb2d8; letter-spacing: 0; font-weight: 400; }
+  .two-col { display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px; align-items: start; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 13.5px; }
+  table caption { text-align: left; font-size: 12px; color: #7fb2d8; margin-bottom: 6px; }
+  th, td { border: 1px solid rgba(80, 160, 240, .28); padding: 8px 10px; text-align: left; color: #cfe6ff; }
+  thead th { background: rgba(20, 70, 140, .65); color: #eaf7ff; }
+  tbody tr:nth-child(even) { background: rgba(12, 44, 88, .35); }
+  .mini-table td { padding: 6px 9px; font-size: 12.5px; }
+  .mini-table th { width: 108px; padding: 6px 9px; font-size: 12.5px; color: #9fd4f5; background: rgba(14, 54, 108, .6); }
+  img.dam-photo { max-width: 100%; height: auto; border: 1px solid rgba(90, 180, 255, .35); border-radius: 3px; }
+  .dam-fig { border: 1px dashed rgba(90, 170, 240, .45); border-radius: 3px; padding: 8px; background: rgba(6, 28, 60, .5); text-align: center; }
+  .dam-fig .cap { font-size: 12px; color: #8fb8d8; margin-top: 6px; }
+  .status-normal { color: #3ef08a; font-weight: 600; }
+  .status-attend { color: #ffc542; font-weight: 600; }
+  .status-warning { color: #ff9d4d; font-weight: 600; }
+  .status-alarm { color: #ff5b6e; font-weight: 600; }
+  .status-nodata { color: #8fa6bd; font-weight: 600; }
+  .clickable-row { cursor: pointer; }
+  .clickable-row:hover { background: rgba(30, 110, 200, .35); }
+  .clickable-row.active-row { background: rgba(30, 120, 210, .5); box-shadow: inset 3px 0 0 #5fe4ff; }
+
+  footer.site-footer {
+    text-align: center; font-size: 12.5px; color: #7fb2d8;
+    padding: 18px 0 30px 0; margin-top: 16px; border-top: 1px solid rgba(70, 160, 255, .2);
   }
-  .scene-legend span::before {
-    content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%;
-    background: var(--dot, #1a7f37); margin-right: 5px;
-  }
+  footer.site-footer p { margin: 3px 0; }
   #back-to-top {
-    position: fixed; right: 22px; bottom: 24px; z-index: 20; border: none;
-    border-radius: 50%; width: 40px; height: 40px; background: #0a4d8c; color: #fff;
+    position: fixed; right: 22px; bottom: 24px; z-index: 20; border: 1px solid rgba(95, 228, 255, .6);
+    border-radius: 50%; width: 40px; height: 40px; background: rgba(10, 46, 96, .9); color: #bfe8ff;
     font-size: 20px; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .2s;
-    box-shadow: 0 3px 12px rgba(10, 77, 140, .35);
   }
   #back-to-top.show { opacity: 1; pointer-events: auto; }
-  @media (max-width: 900px) {
-    .scene-layout { grid-template-columns: 1fr; }
-    .scene-panel { max-height: none; }
-    #cesiumContainer { height: 400px; }
+
+  @media (max-width: 1280px) {
+    .dash-grid { grid-template-columns: 300px minmax(0, 1fr); }
+    .col-right { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; }
+    .col-right .panel { flex: 1 1 300px; }
+    .kpi-row { grid-template-columns: repeat(3, 1fr); }
   }
-  /* ===== 页脚 ===== */
-  footer.site-footer {
-    text-align: center;
-    font-size: 13px;
-    color: #57606a;
-    padding: 20px 0 32px 0;
+  @media (max-width: 860px) {
+    .dash-grid { grid-template-columns: 1fr; }
+    .kpi-row { grid-template-columns: repeat(2, 1fr); }
+    .two-col { grid-template-columns: 1fr; }
+    #cesiumContainer { height: 420px; }
+    .hd-meta { display: none; }
   }
 </style>
 </head>
 <body>
-<!-- ===================== 页眉与导航（姚凯负责） ===================== -->
-<header class="site-header">
-  <div class="container">
-    <h1>大绩水库大坝安全监测平台</h1>
-    <p class="subtitle">福建省龙岩市武平县中堡镇大绩村 · 小（1）型水库 · 混凝土重力坝</p>
+<!-- ===================== 顶部标题栏 ===================== -->
+<header class="dash-header">
+  <div class="hd-shape hd-left"></div>
+  <div class="hd-shape hd-right"></div>
+  <div class="hd-title">
+    <h1>大泉水库大坝安全监测平台</h1>
+    <p>DAQUAN RESERVOIR DAM SAFETY MONITORING PLATFORM · 智慧水利课程作业</p>
+  </div>
+  <div class="hd-meta">
+    <div class="hd-clock" id="clock">00:00:00</div>
+    <div class="hd-date" id="today-date">----</div>
   </div>
   <nav class="main-nav">
     <div class="container">
@@ -221,72 +311,185 @@
     </div>
   </nav>
 </header>
-<main class="container">
-  <!-- 李恒毅：工程概况区块（工程特性参数表 + 两张工程图片 assets/dam-layout.jpg、assets/dam-profile.jpg） -->
-<!-- 工程概况 -->
-<section id="overview">
-  <h2>工程概况</h2>
-  <div class="overview-grid">
+
+<!-- ===================== 顶部指标卡 ===================== -->
+<section class="kpi-row">
+  <div class="kpi">
+    <div class="kpi-ring">坝</div>
     <div>
-      <table>
-        <tr><th>工程位置</th><td>福建省龙岩市武平县中堡镇大绩村</td></tr>
-        <tr><th>工程等别</th><td>小（1）型水库</td></tr>
-        <tr><th>集雨面积</th><td>约 10.7 km²</td></tr>
-        <tr><th>总库容</th><td>约 230 万 m³</td></tr>
-        <tr><th>正常蓄水位</th><td>503.00 m</td></tr>
-        <tr><th>主坝</th><td>混凝土重力坝，最大坝高 40 m</td></tr>
-        <tr><th>副坝</th><td>均质土坝，最大坝高 7 m</td></tr>
-        <tr><th>下游灌溉面积</th><td>约 1500 亩</td></tr>
-      </table>
+      <div class="kpi-val">777<em>米</em></div>
+      <div class="kpi-label">主坝坝长</div>
     </div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-ring">高</div>
     <div>
-      <div class="dam-fig">
-        <img src="assets/dam-layout.jpg" alt="大绩水库枢纽布置示意图" style="width:100%;display:block;border-radius:4px">
-        <div class="cap">图1：枢纽布置与坝型示意图</div>
-      </div>
-      <div class="dam-fig" style="margin-top:12px">
-        <img src="assets/dam-profile.jpg" alt="主坝混凝土重力坝剖面" style="width:100%;display:block;border-radius:4px">
-        <div class="cap">图2：主坝混凝土重力坝剖面图</div>
-      </div>
+      <div class="kpi-val">14.4<em>米</em></div>
+      <div class="kpi-label">最大坝高</div>
+    </div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-ring">顶</div>
+    <div>
+      <div class="kpi-val">29.40<em>米</em></div>
+      <div class="kpi-label">坝顶高程</div>
+    </div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-ring">雨</div>
+    <div>
+      <div class="kpi-val">20.6<em>km²</em></div>
+      <div class="kpi-label">集雨面积</div>
+    </div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-ring">库</div>
+    <div>
+      <div class="kpi-val">1255<em>万m³</em></div>
+      <div class="kpi-label">总库容</div>
     </div>
   </div>
 </section>
-  <!-- 三维视图：Cesium 加载本地 glb 模型，定位到大绩水库坝址 -->
-  <section id="scene">
-    <h2>三维视图 · 坝址实景</h2>
-    <p>坝体模型按课程提供的重力坝 OBJ 转换后定位在<strong>福建省龙岩市武平县中堡镇大绩村</strong>附近（约 116.230171°E、25.196399°N）。鼠标左键拖动旋转、滚轮缩放，点击测点或右侧列表可联动查看监测数据。</p>
-    <div class="scene-toolbar">
-      <button type="button" id="btn-home">全览坝址</button>
-      <button type="button" id="btn-dam">聚焦坝体</button>
-      <button type="button" id="btn-top">俯视视角</button>
-      <label class="layer-toggle"><input type="checkbox" id="layer-points" checked>测点标注</label>
-      <label class="layer-toggle"><input type="checkbox" id="layer-water" checked>库区水面</label>
-      <label class="layer-toggle"><input type="checkbox" id="layer-scan" checked>扫描圈</label>
-    </div>
-    <div class="scene-layout">
+
+<!-- ===================== 主体三栏大屏 ===================== -->
+<div class="dash-grid">
+  <!-- 左栏 -->
+  <div class="dash-col col-left">
+    <section class="panel">
+      <h3 class="panel-title"><i></i>渗流量统计<span>L/s · 2026-12-12 08:00</span></h3>
+      <div class="bar-chart">
+        <div class="bar-col"><div class="bar" style="height:38%"></div><span>U1</span><b>0.38</b></div>
+        <div class="bar-col"><div class="bar warn" style="height:79%"></div><span>S2</span><b>0.79</b></div>
+        <div class="bar-col"><div class="bar ghost" style="height:100%"></div><span>参考</span><b>1.00</b></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h3 class="panel-title"><i></i>测点状态速览<span>共 6 个测点</span></h3>
+      <div id="point-list" class="point-list"></div>
+      <div id="point-detail" class="point-detail">点击测点或下方数据表行查看详细读数。</div>
+    </section>
+
+    <section class="panel">
+      <h3 class="panel-title"><i></i>工程特性参数</h3>
+      <table class="mini-table">
+        <tr><th>工程等别</th><td>中型水库</td></tr>
+        <tr><th>坝型</th><td>均质土坝</td></tr>
+        <tr><th>坝顶宽</th><td>5 m</td></tr>
+        <tr><th>建成年份</th><td>1958 年</td></tr>
+        <tr><th>灌溉面积</th><td>约 1387 公顷</td></tr>
+        <tr><th>兴利库容</th><td>约 687 万 m³</td></tr>
+      </table>
+    </section>
+  </div>
+
+  <!-- 中栏：三维坝址 -->
+  <div class="dash-col col-center">
+    <section class="scene-frame" id="scene">
+      <div class="corner tl"></div><div class="corner tr"></div>
+      <div class="corner bl"></div><div class="corner br"></div>
+      <div class="scene-title"><i></i>三维坝址实景<small>影像：Esri World Imagery · 118.644266°E, 32.539462°N</small></div>
       <div id="cesiumContainer">
         <div id="scene-loading">三维场景加载中…</div>
       </div>
-      <aside class="scene-panel">
-        <h3>测点速览</h3>
-        <div id="point-list"></div>
-        <div id="point-detail">点击测点或下方数据表行查看详细读数。</div>
-        <div class="scene-status" id="scene-status">正在初始化三维场景…</div>
-      </aside>
-    </div>
-    <div class="scene-legend">
-      <span style="--dot:#1a7f37">正常</span>
-      <span style="--dot:#9a6700">关注</span>
-      <span style="--dot:#57606a">暂无数据</span>
-      <span>影像：Esri World Imagery · 模型：assets/models/dam.glb</span>
+      <div class="scene-toolbar">
+        <button type="button" id="btn-home">全览坝址</button>
+        <button type="button" id="btn-dam">聚焦坝体</button>
+        <button type="button" id="btn-top">俯视视角</button>
+        <label class="layer-toggle"><input type="checkbox" id="layer-points" checked>测点标注</label>
+        <label class="layer-toggle"><input type="checkbox" id="layer-water" checked>库区水面</label>
+        <label class="layer-toggle"><input type="checkbox" id="layer-scan" checked>扫描圈</label>
+      </div>
+      <div class="scene-status" id="scene-status">正在初始化三维场景…</div>
+    </section>
+  </div>
+
+  <!-- 右栏 -->
+  <div class="dash-col col-right">
+    <section class="panel">
+      <h3 class="panel-title"><i></i>监测状态分布</h3>
+      <div class="donut-wrap">
+        <div class="donut">
+          <div class="donut-center"><b>6</b><span>测点总数</span></div>
+        </div>
+        <ul class="legend">
+          <li><i class="dot" style="--c:#3ef08a"></i>正常<b>3</b></li>
+          <li><i class="dot" style="--c:#ffc542"></i>关注<b>1</b></li>
+          <li><i class="dot" style="--c:#8fa6bd"></i>暂无数据<b>2</b></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h3 class="panel-title"><i></i>水位统计<span>m</span></h3>
+      <div class="bar-chart">
+        <div class="bar-col"><div class="bar" style="height:47%"></div><span>U1</span><b>25.42</b></div>
+        <div class="bar-col"><div class="bar" style="height:39%"></div><span>S2</span><b>25.18</b></div>
+        <div class="bar-col"><div class="bar" style="height:53%"></div><span>W1</span><b>25.57</b></div>
+        <div class="bar-col"><div class="bar warn" style="height:90%"></div><span>坝顶</span><b>29.40</b></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h3 class="panel-title"><i></i>预警与提示</h3>
+      <ul class="alert-list">
+        <li>
+          <span class="alert-tag tag-attend">关注</span>
+          <span>坝体渗流压力测点 S2 渗流量偏高，建议加密观测<small>2026-12-12 08:00 · 渗流量 0.79 L/s</small></span>
+        </li>
+        <li>
+          <span class="alert-tag tag-nodata">暂无数据</span>
+          <span>绕坝渗流测点 R1 本次未采集到读数<small>不代表 0</small></span>
+        </li>
+        <li>
+          <span class="alert-tag tag-nodata">暂无数据</span>
+          <span>雨量站 P1 本次未采集到读数<small>不代表 0</small></span>
+        </li>
+        <li>
+          <span class="alert-tag" style="color:#3ef08a">正常</span>
+          <span>其余 3 个测点运行参数在设计范围内<small>大泉水库大坝安全监测系统</small></span>
+        </li>
+      </ul>
+    </section>
+  </div>
+</div>
+
+<!-- ===================== 下方补充区块 ===================== -->
+<main class="container sub-sections">
+  <!-- 工程概况 -->
+  <section class="panel" id="overview">
+    <h2>工程概况<small>大泉水库（大泉湖）· 江苏省南京市六合区竹镇镇</small></h2>
+    <div class="two-col">
+      <div>
+        <table>
+          <tr><th>工程位置</th><td>江苏省南京市六合区竹镇镇（大泉湖）</td></tr>
+          <tr><th>工程等别</th><td>中型水库（长江水系滁河支流皂河西支耿跳河上游）</td></tr>
+          <tr><th>集雨面积</th><td>约 20.6 km²</td></tr>
+          <tr><th>总库容</th><td>约 1255 万 m³（兴利库容约 687 万 m³）</td></tr>
+          <tr><th>正常蓄水位</th><td>公开资料未明确；坝顶高程 29.40 m</td></tr>
+          <tr><th>主坝</th><td>均质土坝，坝长 777 m，最大坝高 14.4 m，坝顶宽 5 m</td></tr>
+          <tr><th>建成年份</th><td>1958 年（2009—2010 年完成除险加固）</td></tr>
+          <tr><th>设计灌溉面积</th><td>约 1387 公顷（约 2.08 万亩）</td></tr>
+        </table>
+      </div>
+      <div>
+        <div class="dam-fig">
+          <img src="assets/daquan-reservoir-view.jpg" alt="大泉水库（大泉湖）库区实景" style="width:100%;display:block;border-radius:3px">
+          <div class="cap">图1：大泉水库（大泉湖）库区实景（来源：快懂百科）</div>
+        </div>
+        <div class="dam-fig" style="margin-top:12px">
+          <img src="assets/daquan-reservoir-autumn.jpg" alt="大泉湖初冬库区景色" style="width:100%;display:block;border-radius:3px">
+          <div class="cap">图2：大泉湖初冬库区景色（来源：搜狐新闻）</div>
+        </div>
+      </div>
     </div>
   </section>
-  <!-- 曹哲：监测数据表（六列表头 + 六行测点 + 两行"暂无数据"） -->
-  <section id="monitor">
-    <h2>实时监测</h2>
-    <p>下表展示大绩水库各监测点当日 8:00 自动采集的渗流量与水位数据。状态分级：正常（运行参数在设计范围内）、关注（数据偏离常态，需加密观测）、暂无数据（本次未采集到读数，<strong>不代表 0</strong>）。</p>
+
+  <!-- 实时监测数据表 -->
+  <section class="panel" id="monitor">
+    <h2>实时监测<small>当日 8:00 自动采集 · 状态分级：正常 / 关注 / 暂无数据（缺失不代表 0）</small></h2>
     <table>
-      <caption>数据来源：大绩水库大坝安全监测系统（每日 8:00 自动采集）；本页为静态示例数据</caption>
+      <caption>数据来源：大泉水库大坝安全监测系统（每日 8:00 自动采集）；本页为静态示例数据</caption>
       <thead>
         <tr>
           <th>监测点名称</th>
@@ -301,17 +504,17 @@
         <tr>
           <td>主坝坝基扬压力测点 U1</td>
           <td>渗流</td>
-          <td>0.42</td>
-          <td>501.18</td>
-          <td>2026-10-07 08:00</td>
+          <td>0.38</td>
+          <td>25.42</td>
+          <td>2026-12-12 08:00</td>
           <td class="status-normal">正常</td>
         </tr>
         <tr>
-          <td>副坝渗流压力测点 S2</td>
+          <td>坝体渗流压力测点 S2</td>
           <td>渗流</td>
-          <td>0.86</td>
-          <td>500.94</td>
-          <td>2026-10-07 08:00</td>
+          <td>0.79</td>
+          <td>25.18</td>
+          <td>2026-12-12 08:00</td>
           <td class="status-attend">关注</td>
         </tr>
         <tr>
@@ -327,15 +530,15 @@
           <td>位移</td>
           <td>不涉及此项</td>
           <td>不涉及此项</td>
-          <td>2026-10-07 08:00</td>
+          <td>2026-12-12 08:00</td>
           <td class="status-normal">正常</td>
         </tr>
         <tr>
           <td>库水位计 W1</td>
           <td>水位</td>
           <td>不涉及此项</td>
-          <td>501.26</td>
-          <td>2026-10-07 08:00</td>
+          <td>25.57</td>
+          <td>2026-12-12 08:00</td>
           <td class="status-normal">正常</td>
         </tr>
         <tr>
@@ -349,27 +552,31 @@
       </tbody>
     </table>
   </section>
-  <!-- 历史数据（姚凯负责，简短说明） -->
-  <section id="history">
-    <h2>历史数据</h2>
-    <p>本栏目用于查询各监测点的历史渗流量与水位变化趋势。本阶段为静态首页，暂以当日 8:00 采集数据为例；历史曲线与检索功能将在接入实时数据库后的下一迭代提供。</p>
-  </section>
-  <!-- 关于我们（姚凯负责，简短说明） -->
-  <section id="about">
-    <h2>关于我们</h2>
-    <p>本平台由河海大学"TFBOYS"小组（姚凯、李恒毅、曹哲）为智慧水利课程作业开发，面向水库管理所值班员、工程科技术负责人与上级防汛监管部门，提供大绩水库工程概况与大坝安全监测数据的集中展示。</p>
-  </section>
+
+  <div class="two-col">
+    <!-- 历史数据 -->
+    <section class="panel" id="history">
+      <h2>历史数据</h2>
+      <p>本栏目用于查询各监测点的历史渗流量与水位变化趋势。本阶段为静态首页，暂以当日 8:00 采集数据为例；历史曲线与检索功能将在接入实时数据库后的下一迭代提供。</p>
+    </section>
+    <!-- 关于我们 -->
+    <section class="panel" id="about">
+      <h2>关于我们</h2>
+      <p>本平台由河海大学“TFBOYS”小组（姚凯、李恒毅、曹哲）为智慧水利课程作业开发，面向水库管理所值班员、工程科技术负责人与上级防汛监管部门，提供大泉水库工程概况与大坝安全监测数据的集中展示。</p>
+    </section>
+  </div>
 </main>
-<!-- ===================== 页脚（姚凯负责） ===================== -->
+
+<!-- ===================== 页脚 ===================== -->
 <footer class="site-footer">
   <div class="container">
-    <p>数据来源：大绩水库大坝安全监测系统各测站观测记录 ｜ 更新规则：监测数据每日 8:00 更新一次</p>
-    <p>大绩水库大坝安全监测平台 · TFBOYS小组 · 仅供课程作业演示</p>
-    <p>三维模型由课程提供的重力坝 OBJ 转换，坝址坐标为近似位置，仅用于教学展示。</p>
+    <p>数据来源：大泉水库大坝安全监测系统各测站观测记录 ｜ 更新规则：监测数据每日 8:00 更新一次</p>
+    <p>大泉水库大坝安全监测平台 · TFBOYS小组 · 仅供课程作业演示</p>
+    <p>三维视图中的坝址坐标与监测数据为教学示例，请以水库管理单位资料为准。</p>
   </div>
 </footer>
 <button type="button" id="back-to-top" title="回到顶部" aria-label="回到顶部">↑</button>
 <script src="https://unpkg.com/cesium@1.126.0/Build/Cesium/Cesium.js"></script>
-<script src="assets/js/main.js"></script>
+<script src="assets/js/main.js?v=20261212j"></script>
 </body>
 </html>

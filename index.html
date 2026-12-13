@@ -4,8 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>大泉水库大坝安全监测平台</title>
+<link rel="icon" href="data:,">
 <!-- Cesium 1.126：仅三维视图依赖，未加载时其余页面功能照常可用 -->
-<link rel="stylesheet" href="https://unpkg.com/cesium@1.126.0/Build/Cesium/Widgets/widgets.css">
+<link rel="stylesheet" href="https://unpkg.com/cesium@1.126.0/Build/Cesium/Widgets/widgets.css" media="print" onload="this.media='all'">
 <script>window.CESIUM_BASE_URL = 'https://unpkg.com/cesium@1.126.0/Build/Cesium/';</script>
 <style>
   /* ================= 基础 ================= */
@@ -285,6 +286,7 @@
     .hd-meta { display: none; }
   }
 </style>
+<link rel="stylesheet" href="assets/interaction.css">
 </head>
 <body>
 <!-- ===================== 顶部标题栏 ===================== -->
@@ -358,8 +360,8 @@
     <section class="panel">
       <h3 class="panel-title"><i></i>渗流量统计<span>L/s · 2026-12-12 08:00</span></h3>
       <div class="bar-chart">
-        <div class="bar-col"><div class="bar" style="height:38%"></div><span>U1</span><b>0.38</b></div>
-        <div class="bar-col"><div class="bar warn" style="height:79%"></div><span>S2</span><b>0.79</b></div>
+        <button class="bar-col" data-point="U1"><span class="bar" style="height:38%"></span><span>U1</span><b>0.38</b></button>
+        <button class="bar-col" data-point="S2"><span class="bar warn" style="height:79%"></span><span>S2</span><b>0.79</b></button>
         <div class="bar-col"><div class="bar ghost" style="height:100%"></div><span>参考</span><b>1.00</b></div>
       </div>
     </section>
@@ -388,9 +390,30 @@
     <section class="scene-frame" id="scene">
       <div class="corner tl"></div><div class="corner tr"></div>
       <div class="corner bl"></div><div class="corner br"></div>
-      <div class="scene-title"><i></i>三维坝址实景<small>影像：Esri World Imagery · 118.644266°E, 32.539462°N</small></div>
-      <div id="cesiumContainer">
+      <div class="scene-title"><i></i>三维坝址实景<small>点击坝体看介绍 · 点击湖面看照片</small></div>
+      <div class="map-stage" id="map-stage">
+        <div id="cesiumContainer"></div>
         <div id="scene-loading">三维场景加载中…</div>
+        <button class="map-pin" id="dam-pin" aria-controls="map-card" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19h18M5 19l4-14h6l4 14M8 9h8M3 12h4m10 0h4M3 15h3m12 0h3"/></svg>大泉水库主坝
+        </button>
+        <button class="map-pin" id="lake-pin" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>大泉湖
+        </button>
+        <aside id="map-card" hidden aria-live="polite">
+          <button class="close" aria-label="关闭介绍">×</button>
+          <div id="dam-info">
+            <strong>大泉水库主坝</strong>
+            <p>这座均质土坝建于 1958 年，位于大泉湖东岸。水库以灌溉为主，兼有防洪、供水等功能。</p>
+            <dl>
+              <div><dt>坝长</dt><dd>777 m</dd></div>
+              <div><dt>最大坝高</dt><dd>14.4 m</dd></div>
+              <div><dt>坝顶宽</dt><dd>5 m</dd></div>
+            </dl>
+            <a href="#overview">查看工程参数 →</a>
+          </div>
+          <div id="map-reading" hidden></div>
+        </aside>
       </div>
       <div class="scene-toolbar">
         <button type="button" id="btn-home">全览坝址</button>
@@ -423,9 +446,9 @@
     <section class="panel">
       <h3 class="panel-title"><i></i>水位统计<span>m</span></h3>
       <div class="bar-chart">
-        <div class="bar-col"><div class="bar" style="height:47%"></div><span>U1</span><b>25.42</b></div>
-        <div class="bar-col"><div class="bar" style="height:39%"></div><span>S2</span><b>25.18</b></div>
-        <div class="bar-col"><div class="bar" style="height:53%"></div><span>W1</span><b>25.57</b></div>
+        <button class="bar-col" data-point="U1"><span class="bar" style="height:47%"></span><span>U1</span><b>25.42</b></button>
+        <button class="bar-col" data-point="S2"><span class="bar" style="height:39%"></span><span>S2</span><b>25.18</b></button>
+        <button class="bar-col" data-point="W1"><span class="bar" style="height:53%"></span><span>W1</span><b>25.57</b></button>
         <div class="bar-col"><div class="bar warn" style="height:90%"></div><span>坝顶</span><b>29.40</b></div>
       </div>
     </section>
@@ -474,11 +497,11 @@
       </div>
       <div>
         <div class="dam-fig">
-          <img src="assets/daquan-reservoir-view.jpg" alt="大泉水库（大泉湖）库区实景" style="width:100%;display:block;border-radius:3px">
+          <button class="photo-preview" aria-haspopup="dialog"><img src="assets/daquan-reservoir-view.jpg" alt="大泉水库（大泉湖）库区实景"></button>
           <div class="cap">图1：大泉水库（大泉湖）库区实景（来源：快懂百科）</div>
         </div>
         <div class="dam-fig" style="margin-top:12px">
-          <img src="assets/daquan-reservoir-autumn.jpg" alt="大泉湖初冬库区景色" style="width:100%;display:block;border-radius:3px">
+          <button class="photo-preview" aria-haspopup="dialog"><img src="assets/daquan-reservoir-autumn.jpg" alt="大泉湖初冬库区景色"></button>
           <div class="cap">图2：大泉湖初冬库区景色（来源：搜狐新闻）</div>
         </div>
       </div>
@@ -576,7 +599,15 @@
   </div>
 </footer>
 <button type="button" id="back-to-top" title="回到顶部" aria-label="回到顶部">↑</button>
-<script src="https://unpkg.com/cesium@1.126.0/Build/Cesium/Cesium.js"></script>
-<script src="assets/js/main.js?v=20261212j"></script>
+<dialog id="gallery" aria-labelledby="gallery-title">
+  <header><strong id="gallery-title">大泉湖 · 库区影像</strong><button class="close" aria-label="关闭相册" autofocus>×</button></header>
+  <img id="gallery-photo" alt="">
+  <div class="gallery-controls">
+    <button aria-label="上一张">‹</button>
+    <div aria-live="polite"><span id="gallery-count"></span><span id="gallery-caption"></span></div>
+    <button aria-label="下一张">›</button>
+  </div>
+</dialog>
+<script src="assets/js/main.js?v=20261213"></script>
 </body>
 </html>

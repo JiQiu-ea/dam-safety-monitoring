@@ -6,15 +6,27 @@
   'use strict';
 
   /* ========== 工程位置与场景参数 ========== */
-  // 南京大泉水库：江苏省南京市六合区竹镇镇，坝址坐标按卫星影像量取
+  // 沿用原场景的影像参考点。下方轮廓为 Esri 影像估读，单位米，仅用于课程演示。
   var DAM_LON = 118.644266;
   var DAM_LAT = 32.539462;
-  // 场景使用椭球地形（无需 ion Token）；三维区块展示卫星影像、水面与测点标注。
-  // 坝顶高程 29.40 m、最大坝高 14.4 m，坝基近似高程 15.0 m，仅用于文字展示。
-  var DAM_BASE_HEIGHT = 0;
-  var DAM_REAL_ELEVATION = 15.0;
-  var WATER_LEVEL = 10.57;     // 相对坝基的参考水位（公开资料海拔 25.57 m - 15.0），与监测表 W1 一致
-  var DAM_HEADING = 0;         // 测点/水面局部坐标系朝向，坝线近南北向
+  var DAM_LINE = [[-76, 647], [8, -127]];
+  var DAM_CENTER = [(DAM_LINE[0][0] + DAM_LINE[1][0]) / 2, (DAM_LINE[0][1] + DAM_LINE[1][1]) / 2];
+  var DAM_SLOPE = (DAM_LINE[0][0] - DAM_LINE[1][0]) / (DAM_LINE[0][1] - DAM_LINE[1][1]);
+  var SHORE = [
+    [-93, 450], [-102, 470], [-119, 478], [-144, 531], [-150, 490], [-162, 550],
+    [-163, 628], [-234, 691], [-311, 712], [-376, 902], [-383, 988],
+    [-431, 968], [-473, 880], [-549, 820], [-626, 852], [-728, 967],
+    [-1050, 967], [-925, 776], [-708, 659], [-677, 585], [-695, 524],
+    [-781, 477], [-951, 310], [-1017, 280], [-1070, 214], [-1365, 357],
+    [-1490, 361], [-1614, 259], [-1508, 201], [-1430, 31], [-1356, 112],
+    [-1242, 32], [-1110, 0], [-939, 57], [-923, 7], [-783, 125],
+    [-702, 66], [-643, -81], [-608, -145], [-648, -284], [-606, -370],
+    [-608, -472], [-439, -378], [-341, -332], [-404, -304], [-367, -216],
+    [-288, -168], [-113, -203], [-65, -185], [-34, -112]
+  ];
+  var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var damSurface, lakeSurface;
+  var currentPhoto = 0;
 
   var STATUS_COLORS = {
     normal: '#3ef08a',
@@ -24,8 +36,7 @@
     nodata: '#8fa6bd'
   };
 
-  // 测点相对坝基中心的局部偏移（米）。注意：当前局部坐标在写入 glTF 后，
-  // e 对应东西向，u 对应南北向（坝轴方向），n 对应高程；全部测点已移到东侧坝线上。
+  // e 为横向偏移，u 为沿坝线的偏移，n 为相对高度（米）。
   var POINTS = [
     { id: 'U1', name: '主坝坝基扬压力测点 U1', type: '渗流', seep: '0.38 L/s', level: '25.42 m', time: '2026-12-12 08:00', status: 'normal', text: '正常', e: -8, n: 2, u: -300, dx: -22, dy: -12 },
     { id: 'S2', name: '坝体渗流压力测点 S2', type: '渗流', seep: '0.79 L/s', level: '25.18 m', time: '2026-12-12 08:00', status: 'attend', text: '关注', e: 8, n: 2, u: 120, dx: 18, dy: -10 },
@@ -83,7 +94,7 @@
         topBtn.classList.toggle('show', window.scrollY > 400);
       }, { passive: true });
       topBtn.addEventListener('click', function () {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
       });
     }
 
@@ -93,16 +104,19 @@
       if (!point) return;
       row.dataset.point = point.id;
       row.classList.add('clickable-row');
-      row.addEventListener('mouseenter', function () { highlightPoint(point.id, false); });
-      row.addEventListener('mouseleave', function () { if (selectedId !== point.id) setActiveRow(null); });
+      row.addEventListener('mouseenter', function () { setActiveRow(point.id); });
+      row.addEventListener('mouseleave', function () { setActiveRow(selectedId); });
       row.addEventListener('click', function () {
         selectPoint(point.id, true);
-        var scene = document.getElementById('scene');
-        if (scene) scene.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
     });
 
     buildPointList();
+    document.querySelectorAll('.bar-col[data-point]').forEach(function (bar) {
+      bar.title = '定位测点 ' + bar.dataset.point;
+      bar.addEventListener('click', function () { selectPoint(bar.dataset.point, true); });
+    });
+    bindPlaces();
   }
 
   function buildPointList() {
@@ -123,13 +137,13 @@
     Array.prototype.slice.call(document.querySelectorAll('#monitor tbody tr')).forEach(function (row) {
       row.classList.toggle('active-row', row.dataset.point === id);
     });
-    Array.prototype.slice.call(document.querySelectorAll('.point-item')).forEach(function (btn) {
+    Array.prototype.slice.call(document.querySelectorAll('.point-item, .bar-col[data-point]')).forEach(function (btn) {
       btn.classList.toggle('active', btn.dataset.point === id);
     });
-  }
-
-  function highlightPoint(id) {
-    setActiveRow(id);
+    Object.keys(entities).forEach(function (key) {
+      entities[key].point.outlineWidth = key === id ? 4 : 2;
+      entities[key].point.outlineColor = key === id ? Cesium.Color.CYAN : Cesium.Color.WHITE;
+    });
   }
 
   function selectPoint(id, fly) {
@@ -138,20 +152,86 @@
     if (!p) return;
     setActiveRow(id);
     var card = document.getElementById('point-detail');
-    if (card) {
-      card.innerHTML = '<strong>' + p.name + '</strong>' +
+    card.innerHTML = '<strong>' + p.name + '</strong>' +
         '<div class="detail-grid"><span>监测类型</span><b>' + p.type + '</b>' +
         '<span>渗流量</span><b>' + p.seep + '</b>' +
         '<span>水位</span><b>' + p.level + '</b>' +
         '<span>更新时间</span><b>' + p.time + '</b>' +
         '<span>状态</span><b style="color:' + STATUS_COLORS[p.status] + '">' + p.text + '</b></div>';
-    }
+    $('#map-reading').innerHTML = card.innerHTML;
+    showCard('reading');
     if (fly && viewer && entities[id]) {
       viewer.camera.flyToBoundingSphere(
         new Cesium.BoundingSphere(entities[id].position.getValue(Cesium.JulianDate.now()), 130),
-        { offset: new Cesium.HeadingPitchRange(Cesium.Math.toRadians(-25), Cesium.Math.toRadians(-25), 320), duration: 1.4 }
+        { offset: new Cesium.HeadingPitchRange(Cesium.Math.toRadians(-25), Cesium.Math.toRadians(-25), 320), duration: reducedMotion.matches ? 0 : 1.2 }
       );
     }
+  }
+
+  function animateChange(element) {
+    if (!reducedMotion.matches && element.animate) {
+      element.animate([{ opacity: 0.4, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], 230);
+    }
+  }
+
+  function showCard(kind) {
+    var dam = kind === 'dam';
+    $('#dam-pin').setAttribute('aria-expanded', String(dam));
+    $('#dam-info').hidden = !dam;
+    $('#map-reading').hidden = kind !== 'reading';
+    $('#map-card').hidden = !kind;
+    if (kind) {
+      animateChange($('#map-card'));
+      // 窄屏下详情位于地图下方，确保从图表和数据表进入时也能看到选中的位置。
+      var stage = $('#map-stage');
+      var bounds = stage.getBoundingClientRect();
+      if (bounds.top < 0 || bounds.bottom > window.innerHeight) {
+        stage.scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'end' });
+      }
+    }
+    if (kind !== 'reading') {
+      selectedId = null;
+      setActiveRow(null);
+      $('#point-detail').textContent = '点击测点或下方数据表行查看详细读数。';
+    }
+    if (damSurface) damSurface.polygon.material = Cesium.Color.fromCssColorString('#ffc04e').withAlpha(dam ? .62 : .28);
+  }
+
+  function changePhoto(index) {
+    var photos = document.querySelectorAll('.photo-preview img');
+    currentPhoto = (index + photos.length) % photos.length;
+    var source = photos[currentPhoto];
+    var photo = $('#gallery-photo');
+    photo.src = source.src;
+    photo.alt = source.alt;
+    $('#gallery-caption').textContent = source.closest('.dam-fig').querySelector('.cap').textContent.replace(/^图\d+：/, '');
+    $('#gallery-count').textContent = (currentPhoto + 1) + ' / ' + photos.length;
+    animateChange(photo);
+  }
+
+  function openGallery(index) {
+    changePhoto(index);
+    $('#gallery').showModal();
+  }
+
+  function bindPlaces() {
+    var gallery = $('#gallery');
+    $('#dam-pin').onclick = function () { showCard(this.getAttribute('aria-expanded') === 'true' ? null : 'dam'); };
+    $('#lake-pin').onclick = function () { openGallery(0); };
+    $('#map-card .close').onclick = function () { showCard(null); };
+    document.querySelectorAll('.photo-preview').forEach(function (button, index) {
+      button.onclick = function () { openGallery(index); };
+    });
+    $('#gallery .close').onclick = function () { gallery.close(); };
+    gallery.onclick = function (event) { if (event.target === gallery) gallery.close(); };
+    $('.gallery-controls button:first-child').onclick = function () { changePhoto(currentPhoto - 1); };
+    $('.gallery-controls button:last-child').onclick = function () { changePhoto(currentPhoto + 1); };
+    document.addEventListener('keydown', function (event) {
+      if (gallery.open) {
+        if (event.key === 'ArrowLeft') changePhoto(currentPhoto - 1);
+        if (event.key === 'ArrowRight') changePhoto(currentPhoto + 1);
+      } else if (event.key === 'Escape') showCard(null);
+    });
   }
 
   /* ========== Cesium 三维场景 ========== */
@@ -205,65 +285,79 @@
     viewer.scene.screenSpaceCameraController.minimumZoomDistance = 40;
     viewer.scene.highDynamicRange = false;
 
-    var origin = Cesium.Cartesian3.fromDegrees(DAM_LON, DAM_LAT, DAM_BASE_HEIGHT);
-    var enu = Cesium.Transforms.eastNorthUpToFixedFrame(origin);
-    var heading = Cesium.Math.toRadians(DAM_HEADING);
-    var rotation = Cesium.Matrix3.fromHeadingPitchRoll(new Cesium.HeadingPitchRoll(heading, 0, 0));
-    modelMatrix = Cesium.Matrix4.multiply(enu, Cesium.Matrix4.fromRotationTranslation(rotation), new Cesium.Matrix4());
-
-    // 三维场景以卫星影像为基础，测点、水面等按坝址相对坐标定位。
-    // 这里只保留一个包围球，供“全览 / 聚焦 / 俯视”按钮定位使用。
-    var damCenter = Cesium.Cartesian3.fromDegrees(DAM_LON, DAM_LAT, DAM_REAL_ELEVATION + 7.2);
-    damBoundingSphere = new Cesium.BoundingSphere(damCenter, 410);
-
-    setStatus('三维场景已就绪 · 坝址：江苏省南京市六合区竹镇镇大泉水库（' + DAM_LON.toFixed(6) + '°E, ' + DAM_LAT.toFixed(6) + '°N）· 坝基高程约 ' + DAM_REAL_ELEVATION + ' m');
-    var loading = document.getElementById('scene-loading');
-    if (loading) loading.style.display = 'none';
-
-    addWaterSurface();
+    var origin = Cesium.Cartesian3.fromDegrees(DAM_LON, DAM_LAT);
+    modelMatrix = Cesium.Transforms.eastNorthUpToFixedFrame(origin);
+    damBoundingSphere = new Cesium.BoundingSphere(toWorld(DAM_CENTER[0], DAM_CENTER[1]), 410);
+    addPlaces();
     addScanRings();
     addMonitorPoints();
     bindToolbar();
     bindPickHandler();
-
-    // 直接定位到坝址（贴近坝线俯瞰），避免停留在全球视图
-    if (damBoundingSphere) {
-      viewer.camera.flyToBoundingSphere(damBoundingSphere, {
-        offset: new Cesium.HeadingPitchRange(Cesium.Math.toRadians(12), Cesium.Math.toRadians(-42), 780),
-        duration: 0
-      });
-    } else {
-      setHomeView();
-    }
+    flyHome(0);
+    $('#map-stage').classList.add('ready');
+    setStatus('南京市六合区竹镇镇 · Esri 卫星影像 · 坝线、湖岸与测点位置仅供教学演示');
+    $('#scene-loading').style.display = 'none';
 
     // 左下角去掉 Cesium 默认 logo 的遮挡感（保留版权信息）
     var credit = document.querySelector('.cesium-widget-credits');
     if (credit) credit.style.fontSize = '10px';
   }
 
-  function toWorld(e, n, u) {
-    // glTF 中 y 轴向上、z 轴指向南；Cesium 的 Y_UP_TO_Z_UP 会把它转回 ENU
-    var local = new Cesium.Cartesian3(e, u, -n);
+  function toWorld(east, north, height) {
+    var local = new Cesium.Cartesian3(east, north, height || 0);
     return Cesium.Matrix4.multiplyByPoint(modelMatrix, local, new Cesium.Cartesian3());
   }
 
-  function addWaterSurface() {
-    // 以坝体局部坐标定义库区（上游 +N），随 DAM_HEADING 一起旋转
-    var corners = [[-380, 42], [380, 42], [520, 620], [-520, 620]];
-    var water = viewer.entities.add({
-      name: '库区水面（正常蓄水位附近）',
-      polygon: {
-        hierarchy: new Cesium.PolygonHierarchy(corners.map(function (c) {
-          return toWorld(c[0], c[1], WATER_LEVEL);
-        })),
-        material: new Cesium.ColorMaterialProperty(new Cesium.CallbackProperty(function () {
-          var alpha = 0.26 + 0.07 * Math.sin((Date.now() - startTick) / 1100);
-          return Cesium.Color.fromCssColorString('#2f8fd8').withAlpha(alpha);
-        }, false)),
-        show: true
+  function addPlaces() {
+    // 与卫星影像贴合，点击整个坝带或湖面都可触发。留出坝坡的宽度方便触摸。
+    var north = DAM_LINE[0], south = DAM_LINE[1];
+    var outline = [[north[0]-15, north[1]], [north[0]+22, north[1]],
+      [south[0]+38, south[1]], [south[0]-35, south[1]]];
+    function surface(id, name, vertices, color, opacity) {
+      return viewer.entities.add({
+        id: id, name: name,
+        polygon: {
+          hierarchy: vertices.map(function (v) { return toWorld(v[0], v[1]); }),
+          material: Cesium.Color.fromCssColorString(color).withAlpha(opacity),
+          height: 0.5
+        }
+      });
+    }
+    lakeSurface = surface('lake', '大泉湖', SHORE, '#13bada', .22);
+    damSurface = surface('dam', '大泉水库主坝', outline, '#ffc04e', .28);
+    viewer.entities.add({
+      id: 'dam-line',
+      polyline: {
+        positions: DAM_LINE.map(function (v) { return toWorld(v[0], v[1], 1); }),
+        width: 5, material: new Cesium.PolylineGlowMaterialProperty({
+          glowPower: .3, color: Cesium.Color.fromCssColorString('#ffd584').withAlpha(.75)
+        })
       }
     });
-    window.__damWater = water;
+    // 锚点跟随相机投影，标记偏离视野后隐藏，避免固定覆盖测点。
+    var pins = [
+      { el: $('#dam-pin'), position: toWorld(-26, 180, 2), dx: 39, dy: 0 },
+      { el: $('#lake-pin'), position: toWorld(-490, 395, 2), dx: 0, dy: -25 }
+    ];
+    viewer.scene.postRender.addEventListener(function () {
+      var scene = viewer.scene;
+      pins.forEach(function (pin) {
+        var xy = Cesium.SceneTransforms.worldToWindowCoordinates(scene, pin.position);
+        var visible = xy && xy.x > 0 && xy.y > 0 && xy.x < scene.canvas.clientWidth &&
+          xy.y < scene.canvas.clientHeight && viewer.camera.positionCartographic.height < 5000;
+        pin.el.hidden = !visible || (pin.el.id === 'lake-pin' && !lakeSurface.show);
+        if (pin.el.hidden) return;
+        var width = pin.el.offsetWidth;
+        var flip = pin.dx && xy.x + pin.dx + width + 6 > scene.canvas.clientWidth;
+        pin.el.classList.toggle('flip', !!flip);
+        var left = Math.round(xy.x + (flip ? -1 : 1) * (pin.dx ? pin.dx + width / 2 : 0));
+        var top = Math.round(xy.y + pin.dy - (pin.dy ? pin.el.offsetHeight / 2 : 0));
+        pin.el.style.visibility = left < width / 2 || left + width / 2 > scene.canvas.clientWidth ||
+          top < 18 || top > scene.canvas.clientHeight - 22 ? 'hidden' : '';
+        pin.el.style.left = left + 'px';
+        pin.el.style.top = top + 'px';
+      });
+    });
   }
 
   function addScanRings() {
@@ -277,7 +371,7 @@
               var ring = [];
               for (var k = 0; k <= 48; k++) {
                 var angle = Math.PI * 2 * k / 48;
-                ring.push(toWorld(Math.cos(angle) * radius, Math.sin(angle) * radius, 0.6));
+                ring.push(toWorld(DAM_CENTER[0] + Math.cos(angle) * radius, DAM_CENTER[1] + Math.sin(angle) * radius, 1.2));
               }
               return ring;
             }, false),
@@ -296,10 +390,10 @@
   function addMonitorPoints() {
     POINTS.forEach(function (p) {
       var color = Cesium.Color.fromCssColorString(STATUS_COLORS[p.status]);
-      var animate = p.status !== 'normal';
+      var animate = p.status === 'attend' && !reducedMotion.matches;
       var entity = viewer.entities.add({
         name: p.name,
-        position: toWorld(p.e, p.n, p.u),
+        position: toWorld(DAM_CENTER[0] + p.e + DAM_SLOPE * p.u, DAM_CENTER[1] + p.u, p.n),
         point: {
           pixelSize: animate ? new Cesium.CallbackProperty(function () {
             return 11 + 4 * Math.sin((Date.now() - startTick) / 350);
@@ -327,33 +421,73 @@
   }
 
   function bindPickHandler() {
-    var handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
-    handler.setInputAction(function (movement) {
-      var picked = viewer.scene.pick(movement.position);
-      if (Cesium.defined(picked) && picked.id && picked.id.damPointId) {
-        selectPoint(picked.id.damPointId, false);
-        $('#scene').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    var scene = viewer.scene;
+    var handler = viewer.screenSpaceEventHandler;
+    // 复用 Viewer 的点击处理器，避免 Cesium 默认选中和双击跟踪抢走交互。
+    handler.removeInputAction(Cesium.ScreenSpaceEventType.LEFT_DOUBLE_CLICK);
+    function targetAt(position) {
+      // 坝线和扫描圈可能覆盖圆点，按屏幕距离优先命中可见测点。
+      var nearest, distance = 11;
+      POINTS.forEach(function (p) {
+        var point = entities[p.id];
+        if (!point.show) return;
+        var xy = Cesium.SceneTransforms.worldToWindowCoordinates(scene, point.position.getValue(viewer.clock.currentTime));
+        if (!xy) return;
+        var d = Cesium.Cartesian2.distance(xy, position);
+        if (d < distance) { distance = d; nearest = point; }
+      });
+      if (nearest) return nearest;
+      var hit = scene.pick(position);
+      if (!hit || !hit.id) return;
+      if (hit.id.name === '坝址扫描圈') {
+        hit = scene.drillPick(position, 4).find(function (item) {
+          return item.id && item.id.name !== '坝址扫描圈';
+        });
       }
+      if (!hit) return;
+      if (hit.id.id === 'dam-line') return damSurface;
+      return hit.id;
+    }
+    handler.setInputAction(function (movement) {
+      var entity = targetAt(movement.position);
+      if (entity && entity.damPointId) selectPoint(entity.damPointId, false);
+      else if (entity === damSurface) showCard('dam');
+      else if (entity === lakeSurface) openGallery(0);
+      else showCard(null);
     }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+
+    var lastHover = 0;
+    function hover(entity) {
+      scene.canvas.style.cursor = entity ? 'pointer' : '';
+      $('#lake-pin').classList.toggle('hot', entity === lakeSurface);
+      $('#dam-pin').classList.toggle('hot', entity === damSurface);
+      setActiveRow(entity && entity.damPointId || selectedId);
+    }
+    handler.setInputAction(function (movement) {
+      if (performance.now() - lastHover < 65) return;
+      lastHover = performance.now();
+      hover(targetAt(movement.endPosition));
+    }, Cesium.ScreenSpaceEventType.MOUSE_MOVE);
+    scene.canvas.addEventListener('pointerleave', function () { hover(null); });
   }
 
   function bindToolbar() {
     var home = document.getElementById('btn-home');
     var dam = document.getElementById('btn-dam');
     var top = document.getElementById('btn-top');
-    if (home) home.addEventListener('click', flyHome);
+    home.addEventListener('click', function () { showCard(null); flyHome(); });
     if (dam) dam.addEventListener('click', function () {
-      if (!damBoundingSphere) return flyHome();
+      showCard('dam');
       viewer.camera.flyToBoundingSphere(damBoundingSphere, {
         offset: new Cesium.HeadingPitchRange(Cesium.Math.toRadians(320), Cesium.Math.toRadians(-24), 900),
-        duration: 1.5
+        duration: reducedMotion.matches ? 0 : 1.5
       });
     });
     if (top) top.addEventListener('click', function () {
-      if (!damBoundingSphere) return flyHome();
+      showCard(null);
       viewer.camera.flyToBoundingSphere(damBoundingSphere, {
         offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-89), 1400),
-        duration: 1.5
+        duration: reducedMotion.matches ? 0 : 1.5
       });
     });
 
@@ -361,8 +495,9 @@
       Object.keys(entities).forEach(function (id) { entities[id].show = show; });
     });
     bindLayer('layer-water', function (show) {
-      if (window.__damWater) window.__damWater.show = show;
+      lakeSurface.show = show;
     });
+    if (reducedMotion.matches) $('#layer-scan').checked = false;
     bindLayer('layer-scan', function (show) {
       viewer.entities.values.forEach(function (e) {
         if (e.name === '坝址扫描圈') e.show = show;
@@ -377,38 +512,22 @@
     callback(input.checked);
   }
 
-  function homeView() {
-    return {
-      destination: Cesium.Cartesian3.fromDegrees(DAM_LON, DAM_LAT - 0.0016, 480),
-      orientation: { heading: 0, pitch: Cesium.Math.toRadians(-40), roll: 0 }
-    };
-  }
-
-  function setHomeView() {
-    if (!viewer) return;
-    viewer.camera.setView(homeView());
-  }
-
-  function flyHome() {
-    if (!viewer) return;
-    if (damBoundingSphere) {
-      viewer.camera.flyToBoundingSphere(damBoundingSphere, {
-        offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-32), 1500),
-        duration: 1.8
-      });
-      return;
-    }
-    var view = homeView();
-    view.duration = 1.8;
-    viewer.camera.flyTo(view);
+  function flyHome(duration) {
+    var aspect = viewer.scene.canvas.clientWidth / viewer.scene.canvas.clientHeight;
+    var center = toWorld(aspect < 1 ? -300 : -245, 220);
+    viewer.camera.flyToBoundingSphere(new Cesium.BoundingSphere(center, 520), {
+      offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-59), 1080 * Math.max(1, aspect / 1.22)),
+      duration: reducedMotion.matches || duration === 0 ? 0 : 1.5
+    });
   }
 
   function $(selector) { return document.querySelector(selector); }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { initPageUI(); initCesium(); });
-  } else {
-    initPageUI();
-    initCesium();
-  }
+  // 相册、图表与介绍卡不必等待 CDN。无 WebGL 时保留静态照片与两个入口。
+  initPageUI();
+  var script = document.createElement('script');
+  script.src = window.CESIUM_BASE_URL + 'Cesium.js';
+  script.onload = initCesium;
+  script.onerror = function () { setStatus('三维地图暂不可用，可点击上方按钮查看主坝介绍和大泉湖照片。', true); };
+  document.head.appendChild(script);
 })();

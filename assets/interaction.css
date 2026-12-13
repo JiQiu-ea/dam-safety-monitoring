@@ -1,0 +1,126 @@
+/* 地图标记随画布坐标移动，标签与图层之外的区域继续接收地图操作。 */
+.dash-header { overflow: hidden; }
+.scene-frame { container-type: inline-size; }
+.map-stage { position: relative; overflow: hidden; isolation: isolate; background: #051d37; }
+#cesiumContainer { z-index: 0; }
+.map-stage:not(.ready) #cesiumContainer {
+  background: linear-gradient(#071c38a6, #071c3899), url(daquan-reservoir-view.jpg) center/cover;
+}
+.map-stage:not(.ready) .map-pin { top: 28%; }
+.map-stage:not(.ready) #lake-pin { left: 24%; }
+.map-stage:not(.ready) #dam-pin { left: 69%; }
+.scene-frame:has(.map-stage:not(.ready)) .scene-toolbar { display: none; }
+.map-pin {
+  --accent: #6ff0ff;
+  position: absolute; transform: translate(-50%,-50%); display: flex; align-items: center;
+  gap: 6px; padding: 7px 11px; border: 1px solid var(--accent); border-radius: 6px;
+  background: #052241ed; color: white; font: 600 13px "Microsoft YaHei",sans-serif;
+  white-space: nowrap; box-shadow: 0 3px 14px #02173499; cursor: pointer;
+}
+.map-pin[hidden] { display: none; }
+.map-pin svg { width: 18px; height: 18px; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linejoin: round; }
+#dam-pin { --accent: #ffd584; }
+.map-pin:hover, .map-pin.hot, .map-pin[aria-expanded=true] {
+  background: #08406a; box-shadow: 0 0 15px color-mix(in srgb,var(--accent) 55%,transparent);
+}
+.ready .map-pin::after, .ready .map-pin::before {
+  content: ""; position: absolute; background: var(--accent); pointer-events: none;
+}
+.ready #lake-pin::after { top: 100%; left: 50%; width: 1px; height: 25px; }
+.ready #dam-pin::after { top: 50%; right: 100%; width: 39px; height: 1px; }
+.ready .map-pin::before { width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 4px #fff4; }
+.ready #lake-pin::before { top: calc(100% + 21px); left: calc(50% - 4px); }
+.ready #dam-pin::before { top: calc(50% - 4px); right: calc(100% + 35px); }
+.ready #dam-pin.flip::after { left: 100%; right: auto; }
+.ready #dam-pin.flip::before { left: calc(100% + 35px); right: auto; }
+#map-card, #gallery {
+  color: #d3ebff; background: linear-gradient(125deg,#0b3961fa,#041b35fa);
+  border: 1px solid #65daf0a8; border-radius: 8px; box-shadow: 0 12px 40px #00132a80;
+}
+#map-card {
+  position: absolute; left: 12px; bottom: 34px; padding: 14px 16px;
+  width: min(320px,100% - 24px); font-size: 13px;
+}
+#map-card strong, #gallery-title { color: white; font-size: 16px; }
+#map-card p { margin: 6px 0; line-height: 1.7; }
+#map-card dl { display: flex; justify-content: space-between; margin: 10px 0; }
+#map-card dt { color: #9dc9e7; font-size: 12px; }
+#map-card dd { margin: 0; color: #6ff0ff; font-size: 16px; font-weight: bold; }
+#map-card a { color: #9deafe; text-decoration: none; }
+#map-card a:hover { text-decoration: underline; }
+.close, .gallery-controls button {
+  width: 36px; height: 36px; border-radius: 50%; border: none; background: transparent;
+  cursor: pointer; color: #e6f8ff; font-size: 23px; line-height: 1;
+}
+.close { position: absolute; right: 6px; top: 7px; }
+.close:hover, .gallery-controls button:hover { background: #2672ac; }
+.photo-preview { display: block; width: 100%; padding: 0; border: none; cursor: zoom-in; overflow: hidden; }
+.photo-preview img { width: 100%; display: block; }
+#gallery { width: min(900px,94vw); padding: 0; }
+#gallery::backdrop { background: #010e21cf; backdrop-filter: blur(5px); }
+#gallery header { padding: 12px 18px; }
+#gallery-photo { display: block; width: 100%; height: min(59vw,64vh); object-fit: contain; background: #020f1d; }
+.gallery-controls { display: grid; grid-template-columns: 38px 1fr 38px; align-items: center; padding: 8px; text-align: center; font-size: 13px; }
+.gallery-controls button { font-size: 30px; }
+#gallery-count { color: #6ff0ff; margin-right: 12px; }
+.gallery-controls div { text-wrap: balance; }
+body:has(#gallery[open]) { overflow: hidden; }
+button.bar-col { background: none; padding: 0; border: 0; cursor: pointer; }
+button.bar-col .bar { margin-top: 0; }
+button.bar-col:is(:hover,.active,:focus-visible) .bar { filter: brightness(1.35); }
+button.bar-col:is(:hover,.active,:focus-visible) span { color: white; }
+:focus-visible { outline: 2px solid #83efff; outline-offset: 2px; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes grow { from { transform: scaleY(0); } }
+@keyframes reveal { from { opacity: .4; transform: scale(.98); } }
+@keyframes ping { 0% { box-shadow: 0 0 0 0 var(--accent); } 85%,100% { box-shadow: 0 0 0 13px transparent; } }
+@media (prefers-reduced-motion: no-preference) {
+  .kpi, .dash-col, #gallery[open] { animation: rise .4s ease-out backwards; }
+  .kpi:nth-child(2), .col-center { animation-delay: .06s; }
+  .kpi:nth-child(3), .col-right { animation-delay: .12s; }
+  .kpi:nth-child(4) { animation-delay: .18s; }
+  .kpi:nth-child(5) { animation-delay: .24s; }
+  .bar { transform-origin: bottom; animation: grow .7s .18s cubic-bezier(.2,.8,.2,1) backwards; }
+  .donut { animation: reveal .6s ease-out; }
+  .ready .map-pin::before { animation: ping 2.4s infinite ease-out; }
+  .kpi, .point-item, .scene-toolbar button, .layer-toggle, .map-pin, .main-nav a {
+    transition: background-color .2s, border-color .2s, box-shadow .2s, transform .2s;
+  }
+  .kpi:hover { transform: translateY(-3px); border-color: #5fe4ff; }
+  .point-item:hover { transform: translateX(3px); }
+  .photo-preview img { transition: transform .45s; }
+  .photo-preview:hover img { transform: scale(1.04); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+@container (max-width: 520px) {
+  #map-card { position: relative; inset: auto; width: 100%; margin-top: 6px; }
+}
+@media (max-width: 860px) {
+  .dash-grid { grid-template-columns: minmax(0,1fr); }
+  .col-center { order: -1; }
+  #monitor { overflow-x: auto; }
+  #monitor table { min-width: 690px; }
+  .two-col { grid-template-columns: minmax(0,1fr); }
+  .dam-fig { margin: 0; }
+  .sub-sections .panel h2 { flex-wrap: wrap; }
+}
+@media (max-width: 580px) {
+  .hd-title h1 { font-size: 21px; letter-spacing: 1px; }
+  .hd-title p { font-size: 10px; letter-spacing: .5px; padding: 0 10px; }
+  .container, .dash-grid, .kpi-row { padding-inline: 8px; }
+  nav.main-nav a { padding: 8px 4px; font-size: 12px; letter-spacing: 0; }
+  .kpi-row { gap: 6px; grid-template-columns: repeat(6,1fr); }
+  .kpi { padding: 8px; grid-column: span 2; justify-content: center; text-align: center; }
+  .kpi:nth-child(n+4) { grid-column: span 3; }
+  .kpi-ring { display: none; }
+  .kpi-val { font-size: 18px; }
+  .scene-title { flex-wrap: wrap; letter-spacing: 0; font-size: 13px; }
+  .scene-toolbar { display: grid; grid-template-columns: repeat(3,1fr); gap: 5px; }
+  .scene-toolbar button, .layer-toggle { padding: 6px 0; justify-content: center; font-size: 12px; }
+  #map-card { padding: 10px 12px; }
+  #map-card dl { margin: 5px 0; }
+  #map-card strong { font-size: 14px; }
+  .map-pin { padding: 6px; font-size: 12px; }
+}
